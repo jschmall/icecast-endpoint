@@ -613,7 +613,7 @@ mod tests {
         assert_eq!(c.len(), 2, "it didn't come back");
         feed.finish(soon());
         let out = captured.output();
-        assert!(out.logs().iter().any(|(l, m)| *l == Level::Warn && m.contains("lost the connection")), "{:?}", out.logs());
+        assert!(out.logs().iter().any(|(l, m)| *l == Level::Warning && m.contains("lost the connection")), "{:?}", out.logs());
         assert_eq!(out.status().unwrap().0, State::Ok);
     }
 

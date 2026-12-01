@@ -2468,7 +2468,7 @@ SOFTWARE.
 
 Used by:
 
-- [icecast-endpoint 0.6.0](https://github.com/jschmall/icecast-endpoint)
+- [icecast-endpoint 0.6.1](https://github.com/jschmall/icecast-endpoint)
 
 ```
 MIT License
@@ -2499,7 +2499,7 @@ SOFTWARE.
 
 Used by:
 
-- [trunk-recorder-plugin 0.16.1](https://github.com/TrunkRecorder/trunk-recorder-pro)
+- [trunk-recorder-plugin 0.21.0](https://github.com/TrunkRecorder/trunk-recorder-pro)
 
 ```
 MIT License

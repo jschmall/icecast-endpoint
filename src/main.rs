@@ -20,7 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 use trunk_recorder_plugin::filter::{TalkgroupMode, patterns, talkgroup_list};
-use trunk_recorder_plugin::{Action, AudioChunk, CallInfo, ConcludedCall, Host, Manifest, Plugin, Reply, Setup, State, TalkgroupFilter, Talkgroups, topic};
+use trunk_recorder_plugin::{Action, AudioChunk, CallInfo, ConcludedCall, Host, Manifest, Plugin, Reply, Setup, State, TalkgroupFilter, Talkgroups, Topic};
 
 use broadcastify::BcfyFeed;
 use encode::Mp3;
@@ -439,7 +439,7 @@ impl Plugin for IcecastEndpoint {
     fn manifest() -> Manifest {
         Manifest {
             name: "Icecast Endpoint".into(),
-            subscribe: vec![topic::AUDIO.into(), topic::CALL_START.into(), topic::CALL_END.into(), topic::CALL_CONCLUDED.into()],
+            subscribe: vec![Topic::Audio, Topic::CallStart, Topic::CallEnd, Topic::CallConcluded],
             // New settings restart the feeds, not the plugin: a feed filled in from Broadcastify
             // is saved by the plugin itself (settings.save), which only a plugin taking settings
             // as it runs may do.
@@ -1103,7 +1103,7 @@ mod tests {
     use crate::icecast::fake;
     use serde_json::{Value, json};
     use trunk_recorder_plugin::testing::{MockServer, Request};
-    use trunk_recorder_plugin::{EXIT_CONFIG, HostMessage, Level, Outcome, PluginMessage, State, SystemInfo, testing};
+    use trunk_recorder_plugin::{EXIT_CONFIG, HostMessage, Level, Outcome, PluginMessage, State, SystemInfo, SystemKind, testing};
 
     fn call(id: u32, tg: u32) -> CallInfo {
         CallInfo {
@@ -1515,7 +1515,7 @@ mod tests {
     #[test]
     fn the_manifest() {
         let m = trunk_recorder_plugin::describe::<IcecastEndpoint>();
-        assert_eq!(m.subscribe, ["audio", "call.start", "call.end", "call.concluded"]);
+        assert_eq!(m.subscribe.iter().map(Topic::name).collect::<Vec<_>>(), ["audio", "call.start", "call.end", "call.concluded"]);
         assert!(m.system_config.is_none());
         // A system can have feeds of its own, and nothing else of its own.
         assert_eq!(m.system_overrides, ["feeds"]);
@@ -1750,7 +1750,7 @@ mod tests {
         let server = fake::Server::ok();
         let out = run(vec![hello(json!([feed(server.port, json!({ "talkgroups": ["101"] }))]))]);
         let said = out.logs().into_iter().find(|(_, l)| l.contains("earlier version")).expect("a warning");
-        assert_eq!(said.0, Level::Warn);
+        assert_eq!(said.0, Level::Warning);
         assert!(said.1.starts_with("Feed County: playing the talkgroups saved by an earlier version (only 101); choose Talkgroups"), "{said:?}");
     }
 
@@ -1983,7 +1983,7 @@ mod tests {
         h.systems.push(SystemInfo {
             index: 1,
             short_name: "sys2".into(),
-            kind: "p25".into(),
+            kind: SystemKind::P25,
             settings: json!({ "feeds": [feed(own.port, json!({ "name": "Own" }))] }),
             ..Default::default()
         });

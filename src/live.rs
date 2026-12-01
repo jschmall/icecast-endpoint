@@ -262,7 +262,7 @@ fn comes_back_when_the_server_drops_it() {
         std::thread::sleep(Duration::from_millis(100));
     }
     let logs = captured.output().logs();
-    assert!(logs.iter().any(|(l, m)| *l == Level::Warn && m.contains("lost the connection")), "{logs:?}");
+    assert!(logs.iter().any(|(l, m)| *l == Level::Warning && m.contains("lost the connection")), "{logs:?}");
     assert_eq!(logs.iter().filter(|(l, m)| *l == Level::Info && m.starts_with("streaming to")).count(), 2, "{logs:?}");
     assert!(source("/live-kill").is_some());
     feed.finish(soon());

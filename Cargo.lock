@@ -118,7 +118,7 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
 name = "icecast-endpoint"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "mp3lame-encoder",
  "schemars",
@@ -402,9 +402,9 @@ dependencies = [
 
 [[package]]
 name = "trunk-recorder-plugin"
-version = "0.16.1"
+version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e009828538166ff89f90409e730a73897a8eb13ff99229b9a34d56ee24e8c92"
+checksum = "dc6725cc03dd535d879a3439af22c2ef4a3fb88bfcd0e312fa02a72729ccc703"
 dependencies = [
  "schemars",
  "serde",

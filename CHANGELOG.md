@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.1]
+
+Built with trunk-recorder-plugin 0.21.0, for Trunk Recorder Pro v0.6.0 and later. Trunk Recorder
+Pro 0.6.0 changed what goes between the recorder and its plugins, so 0.6.0 and earlier releases of
+this plugin don't work with it, and this one doesn't work with Trunk Recorder Pro 0.5.x: there,
+stay on 0.6.0.
+
+### Changed
+
+- Built on SDK 0.21.0: the manifest subscribes with the SDK's `Topic` names (the same names on the
+  wire). No settings changed; nothing to do after updating.
+
 ## [0.6.0]
 
 Built with trunk-recorder-plugin 0.16.1, for Trunk Recorder Pro v0.4.0 and later. Contributed by

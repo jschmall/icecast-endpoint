@@ -24,6 +24,9 @@ talkgroups panned left and right so two calls can be heard at once.
 
 Nothing else to install. The MP3 encoder is built in.
 
+This plugin 0.6.1 and later needs Trunk Recorder Pro 0.6.0 or later. On Trunk
+Recorder Pro 0.5.x, use the plugin's 0.6.0.
+
 ## Getting started
 
 1. **Install the plugin.** In the recorder, open **Plugins**, choose the
