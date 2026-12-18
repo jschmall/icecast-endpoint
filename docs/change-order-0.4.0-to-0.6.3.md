@@ -142,9 +142,10 @@ Contributed by @blantonl (GitHub #6).
 **Dependencies:** `ureq` 3 (HTTPS, rustls) and its licenses (ISC, BSD-3-Clause, CDLA-Permissive-2.0). New module
 `src/broadcastify.rs` (386 lines).
 
-**Not in CHANGELOG (released in 0.6.1):** `dd7e6bb` makes the Bitrate hint list every MP3 rate the encoder takes (up to
+**Released in 0.6.1, not 0.6.0:** `dd7e6bb` makes the Bitrate hint list every MP3 rate the encoder takes (up to
 320 kbps; 32 and up from 32000 Hz, at most 160 below). `5e836b1` rewrites the README for plugin-store install, the
-no-feeds start, live settings and troubleshooting.
+no-feeds start, live settings and troubleshooting. The 0.6.1 CHANGELOG entry lists the Bitrate hint; the README
+rewrite is documentation only.
 
 ### 0.6.1: TR Pro 0.6.0 protocol (2026-12-01, `7b1a509`)
 
@@ -223,7 +224,6 @@ Contributed by @aaron42net (GitHub #8). Works with TR Pro 0.6.0 and later.
 ## 8. Open items
 
 - **TrunkRecorder/plugins#62 (0.6.3):** open since 2026-12-17 20:53 PST, waiting for review.
-- **CHANGELOG gap:** the 0.6.1 entry does not mention the Bitrate hint (`dd7e6bb`) or the README rewrite (`5e836b1`).
 
 ## 9. Sources
 

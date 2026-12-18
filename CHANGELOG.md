@@ -39,6 +39,9 @@ stay on 0.6.0.
 
 - Built on SDK 0.21.0: the manifest subscribes with the SDK's `Topic` names (the same names on the
   wire). No settings changed; nothing to do after updating.
+- The Bitrate hint in the settings form lists every MP3 bitrate the encoder takes (up to 320 kbps),
+  and the limits by sample rate: 32 kbps and up from 32000 Hz, at most 160 kbps below it. It listed
+  up to 128 kbps.
 
 ## [0.6.0]
 
