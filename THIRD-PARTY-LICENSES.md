@@ -2468,7 +2468,7 @@ SOFTWARE.
 
 Used by:
 
-- [icecast-endpoint 0.6.2](https://github.com/jschmall/icecast-endpoint)
+- [icecast-endpoint 0.6.3](https://github.com/jschmall/icecast-endpoint)
 
 ```
 MIT License

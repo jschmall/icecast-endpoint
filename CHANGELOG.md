@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.3]
+
+Built with trunk-recorder-plugin 0.23.0, for Trunk Recorder Pro v0.7.0. It works with Trunk
+Recorder Pro 0.6.0 and later, as 0.6.2 does. Contributed by @aaron42net (#8).
+
+### Fixed
+
+- Every call a feed plays now gets a result. A call a feed dropped because it fell far behind, or
+  didn't finish before it stopped (new feed settings, or the recorder stopping), got none, and the
+  recorder kept its files for an hour. It is now reported Failed, with the feed and the reason.
+- A call stuck for 15 minutes, once 1000 calls are waiting, is reported Failed ("not streamed in
+  time") instead of dropped without a result.
+- A call routed again in the middle of it (new feed settings) gets one result, and a call the old
+  feed played is no longer reported Skipped when the new settings put it on no feed.
+
+No settings changed; nothing to do after updating.
+
 ## [0.6.2]
 
 Built with trunk-recorder-plugin 0.23.0, for Trunk Recorder Pro v0.7.0. It works with Trunk
