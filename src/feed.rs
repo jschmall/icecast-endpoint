@@ -32,9 +32,24 @@ pub enum Pan {
 
 /// What the plugin tells a feed.
 pub enum Msg {
-    Start { id: u32, title: String, pan: Pan },
-    Audio { id: u32, rate: u32, samples: Vec<i16> },
-    End { id: u32 },
+    Start {
+        id: u32,
+        title: String,
+        pan: Pan,
+    },
+    /// A call's title from here on: another radio talks.
+    Title {
+        id: u32,
+        title: String,
+    },
+    Audio {
+        id: u32,
+        rate: u32,
+        samples: Vec<i16>,
+    },
+    End {
+        id: u32,
+    },
 }
 
 pub struct Settings {
@@ -150,7 +165,7 @@ fn run(s: Settings, key: u64, rx: Receiver<Msg>, health: &Health, stop: &AtomicB
     let mut retry_at = Instant::now();
     // The stream's clock: samples are due at `rate` from `since`.
     let (mut since, mut sent) = (Instant::now(), 0u64);
-    // The title on the server, and the one it should have: that of the call that began playing last.
+    // The title on the server, and the one it should have: that of the call that began playing, or changed radio, last.
     let (mut title, mut want): (Option<String>, Option<String>) = (None, None);
     let mut seen: Vec<Option<String>> = vec![None; mix.lanes.len()];
     // Since when nothing has played (None: something is).
@@ -166,6 +181,7 @@ fn run(s: Settings, key: u64, rx: Receiver<Msg>, health: &Health, stop: &AtomicB
         loop {
             match rx.try_recv() {
                 Ok(Msg::Start { id, title, pan }) => mix.lane(pan).start(id, title, tick),
+                Ok(Msg::Title { id, title }) => mix.lanes.iter_mut().for_each(|l| l.retitle(id, &title)),
                 Ok(Msg::Audio { id, rate, samples }) => mix.audio(id, rate, &samples, tick),
                 Ok(Msg::End { id }) => mix.lanes.iter_mut().for_each(|l| l.end(id)),
                 Err(TryRecvError::Empty) => break,

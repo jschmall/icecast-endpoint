@@ -173,16 +173,10 @@ fn the_title_follows_the_call() {
     for _ in 0..50 {
         feed.send(Msg::Audio { id: 1, rate: 8000, samples: vec![1000; 160] });
     }
-    let until = soon();
-    let mut title = Value::Null;
-    while Instant::now() < until {
-        title = source("/live-title").unwrap()["title"].clone();
-        if title == "Fire Dispatch (101)" {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    assert_eq!(title, "Fire Dispatch (101)");
+    assert_eq!(title_becomes("/live-title", "Fire Dispatch (101)"), "Fire Dispatch (101)");
+    // Another radio talks.
+    feed.send(Msg::Title { id: 1, title: "Fire Dispatch (101) - Engine 12".into() });
+    assert_eq!(title_becomes("/live-title", "Fire Dispatch (101) - Engine 12"), "Fire Dispatch (101) - Engine 12");
     feed.finish(soon());
 }
 

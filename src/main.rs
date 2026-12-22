@@ -200,7 +200,7 @@ struct FeedConfig {
     update_title: bool,
     /// Title
     ///
-    /// What the title says: {alias} (the talkgroup's alpha tag), {talkgroup} (its number) and {system}. {alias} alone leaves off the number. A talkgroup with no alias shows as Talkgroup 101.
+    /// What the title says: {alias} (the talkgroup's alpha tag), {talkgroup} (its number), {system}, {radio} (the ID of the radio talking) and {radioAlias} (its name, or its ID if it has none). {alias} alone leaves off the number; {alias} - {radioAlias} says who's talking. A talkgroup with no alias shows as Talkgroup 101.
     title_format: String,
     /// Title when quiet
     ///
@@ -439,7 +439,7 @@ impl Plugin for IcecastEndpoint {
     fn manifest() -> Manifest {
         Manifest {
             name: "Icecast Endpoint".into(),
-            subscribe: vec![Topic::Audio, Topic::CallStart, Topic::CallEnd, Topic::CallConcluded],
+            subscribe: vec![Topic::Audio, Topic::CallStart, Topic::CallUpdate, Topic::CallEnd, Topic::CallConcluded],
             // New settings restart the feeds, not the plugin: a feed filled in from Broadcastify
             // is saved by the plugin itself (settings.save), which only a plugin taking settings
             // as it runs may do.
@@ -589,6 +589,21 @@ impl Plugin for IcecastEndpoint {
             for chunk in self.early.remove(&e).map(|e| e.chunks).unwrap_or_default() {
                 self.play(id, chunk);
             }
+        }
+    }
+
+    /// Another radio talks on a call: the feeds whose title names it say so. (Which feeds play the
+    /// call was settled at its start; nothing else of the update is used.)
+    fn call_update(&mut self, call: CallInfo) {
+        if let Some((routes, _)) = self.playing.get(&call.id) {
+            let title = Title::of(&call);
+            for r in routes.iter().map(|&r| &self.routes[r]).filter(|r| names_radio(&r.title_format)) {
+                r.feed.send(Msg::Title { id: call.id, title: title.render(&r.title_format) });
+            }
+        }
+        // For a call not routed yet, or routed again.
+        if let Some(c) = self.calls.get_mut(&call.id) {
+            c.sources = call.sources;
         }
     }
 
@@ -858,7 +873,8 @@ impl IcecastEndpoint {
             let (tgs, t, s, start) = match self.calls.get(&id) {
                 Some(c) => (talkgroups(c), Title::of(c), skip(c), c.start_time),
                 None => {
-                    (vec![chunk.talkgroup], Title { alias: String::new(), talkgroup: chunk.talkgroup, system: chunk.short_name.clone() }, false, unix_now())
+                    let t = Title { talkgroup: chunk.talkgroup, system: chunk.short_name.clone(), ..Default::default() };
+                    (vec![chunk.talkgroup], t, false, unix_now())
                 }
             };
             self.route(id, &chunk.short_name, &tgs, t, s, start);
@@ -1046,30 +1062,72 @@ fn talkgroups(c: &CallInfo) -> Vec<u32> {
 
 /// A feed's title unless it says otherwise: "Fire Dispatch (101)".
 const TITLE_FORMAT: &str = "{alias} ({talkgroup})";
+/// The variables for the radio talking.
+const RADIO: &str = "{radio}";
+const RADIO_ALIAS: &str = "{radioAlias}";
 
 /// What the stream's title says while a call plays, before a feed's format.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 struct Title {
     alias: String,
     talkgroup: u32,
     system: String,
+    /// The radio talking (0: not known), and its name (empty: none).
+    radio: u32,
+    radio_alias: String,
 }
 
 impl Title {
     fn of(c: &CallInfo) -> Title {
-        Title { alias: c.talkgroup_tag.trim().to_string(), talkgroup: c.talkgroup, system: c.short_name.clone() }
+        // The last radio named is the one talking.
+        let (radio, radio_alias) = c.sources.last().map(|s| (s.unit, s.tag.trim().to_string())).unwrap_or_default();
+        Title { alias: c.talkgroup_tag.trim().to_string(), talkgroup: c.talkgroup, system: c.short_name.clone(), radio, radio_alias }
     }
 
-    /// `format` with `{alias}`, `{talkgroup}` and `{system}` filled in. A talkgroup with no alias
-    /// is "Talkgroup 101", whatever the format.
+    /// `format` with its variables filled in. A talkgroup with no alias is "Talkgroup 101",
+    /// whatever the format (and the radio talking, if the format names it). A radio not known is
+    /// left out, with the separator or brackets it had.
     fn render(&self, format: &str) -> String {
+        let id = if self.radio == 0 { String::new() } else { self.radio.to_string() };
+        let name = if self.radio == 0 || self.radio_alias.is_empty() { &id } else { &self.radio_alias };
         if self.alias.is_empty() {
-            return format!("Talkgroup {}", self.talkgroup);
+            let radio = if format.contains(RADIO_ALIAS) { name } else { &id };
+            let radio = if names_radio(format) && !radio.is_empty() { format!(" - {radio}") } else { String::new() };
+            return format!("Talkgroup {}{radio}", self.talkgroup);
         }
+        let format = if self.radio == 0 { without(&without(format, RADIO), RADIO_ALIAS) } else { format.replace(RADIO, &id).replace(RADIO_ALIAS, name) };
         let t = format.replace("{alias}", &self.alias).replace("{talkgroup}", &self.talkgroup.to_string()).replace("{system}", &self.system);
         let t = t.trim();
         if t.is_empty() { self.alias.clone() } else { t.to_string() }
     }
+}
+
+/// Whether a title's format names the radio talking.
+fn names_radio(format: &str) -> bool {
+    format.contains(RADIO) || format.contains(RADIO_ALIAS)
+}
+
+/// `format` without `var`, the brackets around it, and the separator before it (after it, where
+/// it comes first): "{alias} - {radio}" is "{alias}".
+fn without(format: &str, var: &str) -> String {
+    let separator = |c: char| c.is_whitespace() || "-–—:|/,;·•".contains(c);
+    let mut out = format.to_string();
+    while let Some(i) = out.find(var) {
+        let (mut before, mut after) = (&out[..i], &out[i + var.len()..]);
+        for (open, close) in [('(', ')'), ('[', ']')] {
+            if let (Some(b), Some(a)) = (before.trim_end().strip_suffix(open), after.trim_start().strip_prefix(close)) {
+                (before, after) = (b, a);
+                break;
+            }
+        }
+        if before.trim().is_empty() || before.ends_with(['(', '[']) {
+            after = after.trim_start_matches(separator);
+        } else {
+            before = before.trim_end_matches(separator);
+        }
+        out = format!("{before}{after}");
+    }
+    out
 }
 
 fn unix_now() -> f64 {
@@ -1105,7 +1163,7 @@ mod tests {
     use crate::icecast::fake;
     use serde_json::{Value, json};
     use trunk_recorder_plugin::testing::{MockServer, Request};
-    use trunk_recorder_plugin::{EXIT_CONFIG, HostMessage, Level, Outcome, PluginMessage, State, SystemInfo, SystemKind, testing};
+    use trunk_recorder_plugin::{CallSource, EXIT_CONFIG, HostMessage, Level, Outcome, PluginMessage, State, SystemInfo, SystemKind, testing};
 
     fn call(id: u32, tg: u32) -> CallInfo {
         CallInfo {
@@ -1170,7 +1228,7 @@ mod tests {
     /// alias is "Talkgroup 101".
     #[test]
     fn titles_as_the_feed_says() {
-        let t = Title { alias: "Fire Dispatch".into(), talkgroup: 101, system: "county".into() };
+        let t = Title { alias: "Fire Dispatch".into(), talkgroup: 101, system: "county".into(), ..Default::default() };
         assert_eq!(t.render(TITLE_FORMAT), "Fire Dispatch (101)");
         assert_eq!(t.render("{alias}"), "Fire Dispatch");
         assert_eq!(t.render("{system} - {alias}"), "county - Fire Dispatch");
@@ -1517,7 +1575,7 @@ mod tests {
     #[test]
     fn the_manifest() {
         let m = trunk_recorder_plugin::describe::<IcecastEndpoint>();
-        assert_eq!(m.subscribe.iter().map(Topic::name).collect::<Vec<_>>(), ["audio", "call.start", "call.end", "call.concluded"]);
+        assert_eq!(m.subscribe.iter().map(Topic::name).collect::<Vec<_>>(), ["audio", "call.start", "call.update", "call.end", "call.concluded"]);
         assert!(m.system_config.is_none());
         // A system can have feeds of its own, and nothing else of its own.
         assert_eq!(m.system_overrides, ["feeds"]);
@@ -1927,6 +1985,81 @@ mod tests {
     fn first_title(server: &fake::Server) -> Option<String> {
         let c = server.wait(|c| c.iter().any(|c| c.head.contains("&song=")));
         c.iter().find_map(|c| c.head.split("&song=").nth(1)).map(|t| t.split(' ').next().unwrap_or_default().to_string())
+    }
+
+    fn heard(id: u32, tg: u32, radios: &[(u32, &str)]) -> CallInfo {
+        let sources = radios.iter().map(|&(unit, tag)| CallSource { unit, tag: tag.into(), ..Default::default() }).collect();
+        CallInfo { sources, ..call(id, tg) }
+    }
+
+    /// A title with the radio talking: its ID, or its name (its ID if it has none).
+    #[test]
+    fn titles_name_the_radio() {
+        let t = |radios: &[(u32, &str)]| Title { alias: "Fire".into(), ..Title::of(&heard(1, 101, radios)) };
+        let named = t(&[(7, "Chief"), (1116707, " Engine 12 ")]);
+        assert_eq!(named.render("{alias} ({talkgroup}) - {radioAlias}"), "Fire (101) - Engine 12");
+        assert_eq!(named.render("{radioAlias} [{radio}]: {alias}"), "Engine 12 [1116707]: Fire");
+        assert_eq!(named.render(TITLE_FORMAT), "Fire (101)");
+        assert_eq!(t(&[(1116707, "")]).render("{alias} - {radioAlias}"), "Fire - 1116707");
+        // Not known: left out, with what set it off.
+        for unknown in [t(&[]), t(&[(0, "")])] {
+            for (format, title) in [
+                ("{alias} ({talkgroup}) - {radioAlias}", "Fire (101)"),
+                ("{alias} - {radio} - {system}", "Fire - sys1"),
+                ("{radio}: {alias}", "Fire"),
+                ("{alias} ({radio})", "Fire"),
+                ("{alias} [{radioAlias} - {radio}]", "Fire"),
+                ("{alias} ({radio}, {talkgroup})", "Fire (101)"),
+                ("{radio}", "Fire"),
+            ] {
+                assert_eq!(unknown.render(format), title, "{format}");
+            }
+        }
+        // A talkgroup with no alias.
+        let none = Title { alias: String::new(), ..named };
+        assert_eq!(none.render("{alias} ({talkgroup}) - {radioAlias}"), "Talkgroup 101 - Engine 12");
+        assert_eq!(none.render("{alias} {radio}"), "Talkgroup 101 - 1116707");
+        assert_eq!(none.render(TITLE_FORMAT), "Talkgroup 101");
+        assert_eq!(Title { radio: 0, ..none }.render("{alias} {radio}"), "Talkgroup 101");
+    }
+
+    /// The title follows the radio talking, back to one heard before too; a format that doesn't
+    /// name it stays as it was.
+    #[test]
+    fn the_title_follows_the_radio_talking() {
+        let songs =
+            |c: &[fake::Conn]| -> Vec<String> { c.iter().filter_map(|c| Some(c.head.split("&song=").nth(1)?.split(' ').next()?.to_string())).collect() };
+        for (format, want) in [("{alias} - {radioAlias}", vec!["TG%20101%20-%20A", "TG%20101%20-%20B", "TG%20101%20-%20A"]), ("{alias}", vec!["TG%20101"])] {
+            let server = fake::Server::ok();
+            let mut p = plugin(&server, json!({ "updateTitle": true, "titleFormat": format, "idleSeconds": 0 }));
+            let radios = [(1, "A"), (2, "B"), (1, "A")];
+            p.call_start(heard(1, 101, &radios[..1]));
+            p.audio(chunk(1, 101, 200));
+            for n in 1..=3 {
+                if n > 1 {
+                    p.call_update(heard(1, 101, &radios[..n]));
+                    p.audio(chunk(1, 101, 200));
+                }
+                let k = n.min(want.len());
+                server.wait(|c| songs(c).len() >= k);
+                std::thread::sleep(Duration::from_millis(300));
+            }
+            p.shutdown(Duration::from_secs(2));
+            assert_eq!(songs(&server.conns()), want, "{format}");
+        }
+    }
+
+    /// An update names the radio of a call not routed yet, and changes nothing else of it.
+    #[test]
+    fn an_update_leaves_a_calls_routing_alone() {
+        let server = fake::Server::ok();
+        let mut p = plugin(&server, json!({ "updateTitle": true, "titleFormat": "{alias} {radio}" }));
+        p.call_start(CallInfo { recording: false, ..call(1, 101) });
+        p.call_update(CallInfo { encrypted: true, talkgroup: 5, ..heard(1, 101, &[(7, "")]) });
+        p.audio(chunk(1, 101, 800));
+        let title = first_title(&server);
+        p.shutdown(Duration::from_secs(2));
+        assert_eq!(title.as_deref(), Some("TG%20101%207"));
     }
 
     /// Its title is the one its start gives.

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.0]
+
+Built with trunk-recorder-plugin 0.23.0, for Trunk Recorder Pro v0.7.0. It works with Trunk
+Recorder Pro 0.6.0 and later, as 0.6.3 does.
+
+### Added
+
+- **The title can say who's talking** (#9). **Title** takes `{radio}`, the ID of the radio talking,
+  and `{radioAlias}`, its name in the recorder, or its ID if it has none:
+  `{alias} ({talkgroup}) - {radioAlias}` is "Fire Dispatch (101) - Engine 12". The title changes as
+  other radios talk, in step with the audio. A radio that isn't known is left out, with the
+  separator or brackets around it.
+
+The default title is as before; nothing to do after updating.
+
 ## [0.6.3]
 
 Built with trunk-recorder-plugin 0.23.0, for Trunk Recorder Pro v0.7.0. It works with Trunk

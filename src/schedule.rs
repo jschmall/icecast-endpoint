@@ -23,6 +23,10 @@ const FINISHED: usize = 64;
 struct Call {
     id: u32,
     title: String,
+    /// Its next titles, each from where in its audio (in samples, from its start) it applies.
+    titles: VecDeque<(u64, String)>,
+    /// Its audio played or skipped so far, in samples.
+    taken: u64,
     /// Its audio not yet played, at the stream's rate.
     samples: VecDeque<i16>,
     resampler: Option<Resampler>,
@@ -33,6 +37,21 @@ struct Call {
     first: Option<Instant>,
     /// It has begun playing.
     started: bool,
+}
+
+impl Call {
+    /// The next `n` samples are played (or skipped): the titles that came with them apply.
+    fn take(&mut self, n: usize) -> std::collections::vec_deque::Drain<'_, i16> {
+        self.taken += n as u64;
+        self.apply_titles();
+        self.samples.drain(..n)
+    }
+
+    fn apply_titles(&mut self) {
+        while self.titles.front().is_some_and(|(at, _)| *at <= self.taken) {
+            self.title = self.titles.pop_front().expect("a title").1;
+        }
+    }
 }
 
 pub struct Scheduler {
@@ -73,9 +92,29 @@ impl Scheduler {
         if self.calls.iter().any(|c| c.id == id) || self.finished.contains(&id) {
             return;
         }
-        self.calls.push_back(Call { id, title, samples: VecDeque::new(), resampler: None, ended: false, heard: now, first: None, started: false });
+        self.calls.push_back(Call {
+            id,
+            title,
+            titles: VecDeque::new(),
+            taken: 0,
+            samples: VecDeque::new(),
+            resampler: None,
+            ended: false,
+            heard: now,
+            first: None,
+            started: false,
+        });
         while self.calls.len() > MAX_CALLS {
             self.drop_waiting();
+        }
+    }
+
+    /// A call's title from here on (another radio talks): once the audio it has so far is played.
+    pub fn retitle(&mut self, id: u32, title: &str) {
+        let Some(call) = self.calls.iter_mut().find(|c| c.id == id) else { return };
+        if call.titles.back().map_or(&call.title, |(_, t)| t) != title {
+            call.titles.push_back((call.taken + call.samples.len() as u64, title.to_string()));
+            call.apply_titles();
         }
     }
 
@@ -138,7 +177,7 @@ impl Scheduler {
             }
             if call.started && !call.samples.is_empty() {
                 let k = call.samples.len().min(target - out.len());
-                out.extend(call.samples.drain(..k));
+                out.extend(call.take(k));
                 continue;
             }
             if call.ended || now.saturating_duration_since(call.heard) >= QUIET_TIMEOUT {
@@ -196,7 +235,7 @@ impl Scheduler {
         if over > 0
             && let Some(c) = self.calls.front_mut()
         {
-            c.samples.drain(..over.min(c.samples.len()));
+            c.take(over.min(c.samples.len()));
         }
     }
 
@@ -308,6 +347,36 @@ mod tests {
         let out = pull(&mut s, gap() + 10, later);
         assert_eq!(&out[gap()..], &[2; 10]);
         assert_eq!(s.playing(), Some("next"));
+    }
+
+    /// Another radio's title waits for the audio before it, played or skipped.
+    #[test]
+    fn a_new_title_waits_for_its_audio() {
+        let mut s = Scheduler::new(RATE, Duration::from_secs(1));
+        let t = Instant::now();
+        s.start(1, "A".into(), t);
+        s.retitle(1, "B");
+        assert_eq!(s.playing(), Some("B"), "nothing waiting: at once");
+        s.audio(1, RATE, &[1; 100], t);
+        s.retitle(1, "C");
+        s.retitle(1, "C");
+        s.audio(1, RATE, &[2; 100], t);
+        s.retitle(1, "B");
+        pull(&mut s, 90, t + PREFILL);
+        assert_eq!(s.playing(), Some("B"));
+        pull(&mut s, 20, t + PREFILL);
+        assert_eq!(s.playing(), Some("C"));
+        // Too much waiting: what's skipped takes its titles with it.
+        s.audio(1, RATE, &[3; RATE as usize], t);
+        assert_eq!(s.playing(), Some("B"));
+        // A waiting call's title is its own; a finished call has none.
+        s.start(2, "next".into(), t);
+        s.retitle(2, "next, B");
+        assert_eq!(s.playing(), Some("B"));
+        s.end(1);
+        pull(&mut s, RATE as usize + gap() + 10, t + PREFILL);
+        s.retitle(1, "late");
+        assert_eq!(s.playing(), Some("next, B"));
     }
 
     #[test]

@@ -88,7 +88,7 @@ filled in.
 | Except these | With **Only some** or **All but some**: talkgroups the feed never plays. |
 | Talkgroups on the left, Talkgroups on the right | Talkgroups heard in only one ear. See [Stereo](#stereo). |
 | Show the talkgroup as the title | Turns on alpha tags for the stream: its title shows the talkgroup playing, such as "Fire Dispatch (101)", using the recorder's alpha tag for that talkgroup. Off by default. Not every server accepts titles. |
-| Title | What the title says: `{alias}` (the talkgroup's alpha tag), `{talkgroup}` (its number) and `{system}`. Default: `{alias} ({talkgroup})`, "Fire Dispatch (101)". `{alias}` alone leaves off the number; `{system} - {alias}` names the system too. A talkgroup with no alpha tag shows as "Talkgroup 101". |
+| Title | What the title says: `{alias}` (the talkgroup's alpha tag), `{talkgroup}` (its number), `{system}`, `{radio}` (the ID of the radio talking) and `{radioAlias}` (that radio's name in the recorder, or its ID if it has none). Default: `{alias} ({talkgroup})`, "Fire Dispatch (101)". `{alias}` alone leaves off the number; `{system} - {alias}` names the system too; `{alias} ({talkgroup}) - {radioAlias}` says who's talking, "Fire Dispatch (101) - Engine 12", and changes as other radios talk. A radio that isn't known is left out. A talkgroup with no alpha tag shows as "Talkgroup 101". |
 | Title when quiet | The title once nothing has played for **Quiet after** seconds, so listeners don't see the last call's talkgroup during a quiet stretch. Empty (the default) clears the title; or say what the feed is, such as "Scanning". |
 | Quiet after (seconds) | How long after the last call the title changes to **Title when quiet**. Default: 5. 0 keeps the last call's title until the next call. |
 | Stream name, Description, Genre, Website | What listeners see about the stream. Stream name defaults to the feed's Name, and Genre to `Scanner`. |
@@ -158,7 +158,7 @@ becomes stereo:
   over everything.
 
 With **Show the talkgroup as the title** on, the title is the call that began
-playing last, and **Title when quiet** once none has played for **Quiet after**
+playing (or, if **Title** names the radio, changed radio) last, and **Title when quiet** once none has played for **Quiet after**
 seconds.
 
 ### Broadcastify
@@ -263,7 +263,7 @@ longer after each try, up to a minute.
 
 Each feed sends audio of the calls it plays, as MP3, to the server you set.
 With **Show the talkgroup as the title** on, it also sends the talkgroup's name
-and number. **Load my Broadcastify feeds** sends your Broadcastify username and
+and number, and the radio's ID or name if **Title** has `{radio}` or `{radioAlias}`. **Load my Broadcastify feeds** sends your Broadcastify username and
 password to `api.broadcastify.com` (over HTTPS, in the request body), only when
 you press it. Nothing else leaves your computer, and passwords never appear in
 the log.
